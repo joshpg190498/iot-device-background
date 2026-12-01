@@ -2,7 +2,7 @@
 # =============================================================================
 # fedsbc - device (SBC) installer
 #
-#   cp .env.example .env        # fill in ID_DEVICE, server and partition
+#   cp .env.example .env        # fill in ID_DEVICE and the server addresses
 #   sudo ./deploy/install.sh
 #
 # Installs everything in /opt/fedsbc and starts it as systemd services:
@@ -21,7 +21,7 @@ PREFIX="${FEDSBC_PREFIX:-/opt/fedsbc}"
 SVC_USER="fedsbc"
 UNITS=(fedsbc-agent fedsbc-model-manager fedsbc-supernode)
 PYTHON_VERSION="3.11"
-REQUIRED=(ID_DEVICE MQTT_PROTOCOL MQTT_HOST MQTT_PORT SERVER_HTTP_BASE SUPERLINK PARTITION_ID NUM_PARTITIONS)
+REQUIRED=(ID_DEVICE MQTT_PROTOCOL MQTT_HOST MQTT_PORT SERVER_HTTP_BASE SUPERLINK)
 
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 ok()   { printf '    \033[32mok\033[0m  %s\n' "$*"; }
@@ -55,10 +55,7 @@ step "Verificando requisitos"
 missing=()
 for k in "${REQUIRED[@]}"; do [ -n "$(get_kv "$SRC_ENV" "$k")" ] || missing+=("$k"); done
 [ ${#missing[@]} -eq 0 ] || die "faltan valores en .env: ${missing[*]}"
-PART="$(get_kv "$SRC_ENV" PARTITION_ID)"; NPART="$(get_kv "$SRC_ENV" NUM_PARTITIONS)"
-[[ "$PART" =~ ^[0-9]+$ && "$NPART" =~ ^[0-9]+$ ]] && [ "$PART" -lt "$NPART" ] \
-  || die "PARTITION_ID debe ser un número entre 0 y NUM_PARTITIONS-1 (ahora: $PART de $NPART)"
-ok ".env completo (ID_DEVICE=$(get_kv "$SRC_ENV" ID_DEVICE), partición $PART de $NPART)"
+ok ".env completo (ID_DEVICE=$(get_kv "$SRC_ENV" ID_DEVICE))"
 
 if ls "$SRC_CERTS"/*.pem >/dev/null 2>&1; then
   ok "certificados en $SRC_CERTS"

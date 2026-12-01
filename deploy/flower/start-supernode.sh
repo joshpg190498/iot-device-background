@@ -12,7 +12,8 @@ set +a
 VENV_BIN="$PREFIX/frameworks/flower/.venv/bin"
 export PATH="$VENV_BIN:$PATH"
 
-# ID_DEVICE is the node identity for telemetry and FL
+# ID_DEVICE is the node identity for telemetry and FL.
+# The data partition comes from the server in each training message.
 exec "$VENV_BIN/flower-supernode" --insecure \
   --superlink "$SUPERLINK" \
-  --node-config "partition-id=${PARTITION_ID} num-partitions=${NUM_PARTITIONS} device-id=\"${ID_DEVICE}\""
+  --node-config "device-id=\"${ID_DEVICE}\""
