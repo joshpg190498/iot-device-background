@@ -25,10 +25,22 @@ plataforma y los deja corriendo como servicios del sistema.
 ```bash
 git clone https://github.com/joshpg190498/iot-device-background
 cd iot-device-background
+# copiar a certs/ los 3 archivos de inscripción del servidor (iguales para todas las SBC):
+#   ca-crt.pem, claim-crt.pem, claim-key.pem   (iot-device-background/certs del servidor)
 cp .env.example .env
 nano .env                      # completar los valores vacíos
 sudo ./deploy/install.sh
 ```
+
+**Inscripción automática:** el instalador crea la clave privada del dispositivo (no sale del
+equipo) y pide a la pasarela del servidor su certificado propio (CN = `ID_DEVICE`), usando el
+certificado de inscripción compartido. El ID debe existir en la tabla `DEVICES` con la
+inscripción abierta (por defecto al registrarlo). Después de inscribirse, la inscripción se
+cierra; para reinstalar un equipo, abrirla en el servidor:
+`UPDATE DEVICES SET ENROLLMENT_OPEN = TRUE WHERE ID_DEVICE = 'NODE001';`
+
+**Desinstalar** (borra `/opt/fedsbc`, servicios y usuario; no toca el repo):
+`sudo ./deploy/uninstall.sh`
 
 Valores a completar en `.env`:
 
@@ -36,7 +48,7 @@ Valores a completar en `.env`:
 |---|---|---|
 | `ID_DEVICE` | `NODE002` | Identidad del dispositivo (telemetría, modelos y aprendizaje federado) |
 | `MQTT_HOST` | `192.168.1.41` | Broker MQTT del servidor |
-| `SERVER_HTTP_BASE` | `http://192.168.1.41:8000` | Servidor de archivos de modelos |
+| `SERVER_HTTP_BASE` | `https://192.168.1.41:8443` | Pasarela de artefactos (inscripción y descarga de modelos) |
 | `SUPERLINK` | `192.168.1.41:9192` | SuperLink de Flower |
 | `PARTITION_ID` | `1` | Partición de datos de este nodo en los experimentos (`0 .. N-1`) |
 | `NUM_PARTITIONS` | `2` | Cantidad total de particiones (= nodos del experimento) |

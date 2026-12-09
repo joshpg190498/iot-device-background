@@ -34,6 +34,14 @@ func main() {
 	log.Printf("model-manager iniciado: device=%s models_dir=%s certs_dir=%s sub=%v",
 		cfg.IDDevice, cfg.ModelsDir, cfg.CertsDir, cfg.MQTTSubTopics)
 
+	// Downloads go only to the server artifact gateway (HTTPS + device certificate).
+	if err := deploy.ConfigureTLS(cfg.CertsDir); err != nil {
+		log.Printf("AVISO: sin certificado de cliente para descargas (%v); solo funcionará HTTP", err)
+	}
+	if strings.HasPrefix(cfg.ServerHTTPBase, "http://") {
+		log.Printf("AVISO: SERVER_HTTP_BASE usa http://; la pasarela de artefactos requiere https://")
+	}
+
 	go worker()
 	go mqtt.ConnectClient(cfg.MQTTBroker, cfg.MQTTClientID, cfg.MQTTSubTopics, cfg.CertsDir, handleMessage)
 	select {}

@@ -12,6 +12,8 @@ package deploy
 
 import (
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -31,6 +33,36 @@ type Result struct {
 	Activated  bool   // true si se actualizó el symlink 'current'
 }
 
+// transport is used by Download. ConfigureTLS sets the device client certificate,
+// so the artifact gateway can identify the device (OT/IT separation).
+var transport http.RoundTripper = http.DefaultTransport
+
+// ConfigureTLS loads ca-crt.pem, client-crt.pem and client-key.pem from certsDir.
+// The server certificate IS verified against the CA (no InsecureSkipVerify).
+func ConfigureTLS(certsDir string) error {
+	caPEM, err := os.ReadFile(filepath.Join(certsDir, "ca-crt.pem"))
+	if err != nil {
+		return fmt.Errorf("CA: %w", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caPEM) {
+		return fmt.Errorf("CA inválida en %s", certsDir)
+	}
+	cert, err := tls.LoadX509KeyPair(filepath.Join(certsDir, "client-crt.pem"),
+		filepath.Join(certsDir, "client-key.pem"))
+	if err != nil {
+		return fmt.Errorf("certificado del dispositivo: %w", err)
+	}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.TLSClientConfig = &tls.Config{
+		Certificates: []tls.Certificate{cert},
+		RootCAs:      pool,
+		MinVersion:   tls.VersionTLS12,
+	}
+	transport = t
+	return nil
+}
+
 // Download descarga url a destPath. Escribe primero a un archivo temporal y
 // renombra al final, para no dejar un artefacto parcial si la descarga se corta.
 func Download(url, destPath string, timeout time.Duration) error {
@@ -38,7 +70,7 @@ func Download(url, destPath string, timeout time.Duration) error {
 		return fmt.Errorf("creando directorio destino: %w", err)
 	}
 
-	client := &http.Client{Timeout: timeout}
+	client := &http.Client{Timeout: timeout, Transport: transport}
 	resp, err := client.Get(url)
 	if err != nil {
 		return fmt.Errorf("descargando %s: %w", url, err)

@@ -57,13 +57,22 @@ for k in "${REQUIRED[@]}"; do [ -n "$(get_kv "$SRC_ENV" "$k")" ] || missing+=("$
 [ ${#missing[@]} -eq 0 ] || die "faltan valores en .env: ${missing[*]}"
 ok ".env completo (ID_DEVICE=$(get_kv "$SRC_ENV" ID_DEVICE))"
 
-if ls "$SRC_CERTS"/*.pem >/dev/null 2>&1; then
-  ok "certificados en $SRC_CERTS"
-elif ls "$PREFIX/certs"/*.pem >/dev/null 2>&1; then
+# Certificates: the platform CA and the shared claim certificate (the same files for
+# every device, made by iot-server-infra/pki). The device gets its own certificate
+# from the server during this install (step 3b).
+CLAIM_FILES=(ca-crt.pem claim-crt.pem claim-key.pem)
+if [ -f "$SRC_CERTS/ca-crt.pem" ] && [ -f "$SRC_CERTS/claim-crt.pem" ] && [ -f "$SRC_CERTS/claim-key.pem" ]; then
+  ok "certificado de inscripción en $SRC_CERTS"
+elif [ -f "$PREFIX/certs/client-crt.pem" ] && [ -f "$PREFIX/certs/claim-crt.pem" ]; then
   ok "certificados ya instalados en $PREFIX/certs"
 else
-  die "no hay certificados MQTT: copiar ca-crt.pem, client-crt.pem y client-key.pem a $SRC_CERTS"
+  die "faltan certificados: copiar ca-crt.pem, claim-crt.pem y claim-key.pem a $SRC_CERTS
+       (los genera el servidor: iot-server-infra -> pki\\pki.cmd bootstrap -> iot-device-background\\certs)"
 fi
+case "$(get_kv "$SRC_ENV" SERVER_HTTP_BASE)" in
+  https://*) ok "pasarela: $(get_kv "$SRC_ENV" SERVER_HTTP_BASE)" ;;
+  *) die "SERVER_HTTP_BASE debe ser la pasarela con https, por ejemplo https://192.168.1.41:8443" ;;
+esac
 
 # Official Go tarball to install when Go is missing or too old (apt may install
 # an older or a different version than the one tested)
@@ -110,11 +119,11 @@ fi
 # nothing is changed and the services keep running the previous version.
 step "Compilando agentes Go"
 BUILD_DIR="$(as_op 'mktemp -d')"
-if ! as_op "cd '$REPO' && '$GO_BIN' build -ldflags '-s -w' -o '$BUILD_DIR/data-acquisition' ./modules/data-acquisition && '$GO_BIN' build -ldflags '-s -w' -o '$BUILD_DIR/model-manager' ./modules/model-manager"; then
+if ! as_op "cd '$REPO' && '$GO_BIN' build -ldflags '-s -w' -o '$BUILD_DIR/data-acquisition' ./modules/data-acquisition && '$GO_BIN' build -ldflags '-s -w' -o '$BUILD_DIR/model-manager' ./modules/model-manager && '$GO_BIN' build -ldflags '-s -w' -o '$BUILD_DIR/fedsbc-enroll' ./modules/enroll"; then
   rm -rf "$BUILD_DIR"
   die "falló la compilación (ver el error de Go arriba). No se modificó nada."
 fi
-ok "compilados data-acquisition y model-manager"
+ok "compilados data-acquisition, model-manager y fedsbc-enroll"
 
 # ------------------------------------------- 2. service user and folders
 step "Usuario de sistema y directorios"
@@ -132,7 +141,7 @@ ok "estructura en $PREFIX"
 # ------------------------------------------------- 3. stop and install
 step "Instalando"
 systemctl stop "${UNITS[@]}" 2>/dev/null || true
-install -m 755 "$BUILD_DIR/data-acquisition" "$BUILD_DIR/model-manager" "$PREFIX/bin/"
+install -m 755 "$BUILD_DIR/data-acquisition" "$BUILD_DIR/model-manager" "$BUILD_DIR/fedsbc-enroll" "$PREFIX/bin/"
 rm -rf "$BUILD_DIR"
 ok "binarios en $PREFIX/bin"
 
@@ -146,10 +155,21 @@ set_kv "$ENV_FILE" SQLITE_DB_PATH "$PREFIX/var/agent.sqlite"
 ln -sfn "$ENV_FILE" "$PREFIX/bin/.env"
 ok "configuración: .env -> $ENV_FILE"
 
-if ls "$SRC_CERTS"/*.pem >/dev/null 2>&1; then
-  cp "$SRC_CERTS"/*.pem "$PREFIX/certs/"
-  ok "certificados copiados a $PREFIX/certs"
+# Only the CA and the claim certificate are copied: the device certificate is
+# created below and never comes from the repo.
+for f in "${CLAIM_FILES[@]}"; do
+  [ -f "$SRC_CERTS/$f" ] && install -m 640 "$SRC_CERTS/$f" "$PREFIX/certs/$f"
+done
+ok "CA y certificado de inscripción en $PREFIX/certs"
+
+# ------------------------------------------- 3b. device certificate (enrollment)
+step "Inscripción del dispositivo (certificado propio)"
+if ! "$PREFIX/bin/fedsbc-enroll" -server "$(get_kv "$ENV_FILE" SERVER_HTTP_BASE)" \
+      -id "$(get_kv "$ENV_FILE" ID_DEVICE)" -certs "$PREFIX/certs"; then
+  die "no se obtuvo el certificado del dispositivo (ver el motivo arriba). Los servicios quedan detenidos;
+       corregir y volver a ejecutar el instalador."
 fi
+ok "certificado propio en $PREFIX/certs/client-crt.pem"
 
 install -m 755 "$DEPLOY/flower/start-supernode.sh" "$PREFIX/frameworks/flower/start-supernode.sh"
 
