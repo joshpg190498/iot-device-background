@@ -14,6 +14,10 @@ export PATH="$VENV_BIN:$PATH"
 
 # ID_DEVICE is the node identity for telemetry and FL.
 # The data partition comes from the server in each training message.
-exec "$VENV_BIN/flower-supernode" --insecure \
+# supervise.py restarts the SuperNode if it stays stuck after the server comes back
+# (Flower does not reconnect after some gRPC errors). See deploy/flower/supervise.py.
+export PYTHONUNBUFFERED=1
+exec "$VENV_BIN/python" "$PREFIX/frameworks/flower/supervise.py" "$SUPERLINK" -- \
+  "$VENV_BIN/flower-supernode" --insecure \
   --superlink "$SUPERLINK" \
   --node-config "device-id=\"${ID_DEVICE}\""

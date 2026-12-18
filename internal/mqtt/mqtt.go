@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -109,15 +110,26 @@ func ConnectClient(MQTTBroker string, MQTTClientID string, MQTTSubTopics []strin
 		SetConnectionLostHandler(onConnectionLost).
 		SetOnConnectHandler(onConnect).
 		SetAutoReconnect(true).
-		SetMaxReconnectInterval(2 * time.Second).
+		SetMaxReconnectInterval(reconnectInterval()).
 		SetConnectRetry(true).
-		SetConnectRetryInterval(2 * time.Second).
+		SetConnectRetryInterval(reconnectInterval()).
+		SetConnectTimeout(10 * time.Second).
+		SetReconnectingHandler(func(mqtt.Client, *mqtt.ClientOptions) {
+			log.Printf("Reintentando conexión con %s (cada %s como máximo)\n", MQTTBroker, reconnectInterval())
+		}).
 		SetTLSConfig(tlsConfig)
 
 	client = mqtt.NewClient(opts)
 	if token := client.Connect(); token.Wait() && token.Error() != nil {
 		log.Println("Error al conectar:", token.Error())
 	}
+}
+
+func reconnectInterval() time.Duration {
+	if v, err := strconv.Atoi(os.Getenv("MQTT_RECONNECT_S")); err == nil && v > 0 {
+		return time.Duration(v) * time.Second
+	}
+	return 5 * time.Second
 }
 
 func PublishData(topic string, data string) bool {

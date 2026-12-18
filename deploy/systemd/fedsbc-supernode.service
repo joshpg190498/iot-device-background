@@ -5,6 +5,8 @@
 Description=fedsbc - SuperNode de aprendizaje federado (Flower)
 After=network-online.target fedsbc-agent.service
 Wants=network-online.target
+# Never give up restarting (server outages can last hours)
+StartLimitIntervalSec=0
 
 [Service]
 User=fedsbc

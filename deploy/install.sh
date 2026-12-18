@@ -172,6 +172,7 @@ fi
 ok "certificado propio en $PREFIX/certs/client-crt.pem"
 
 install -m 755 "$DEPLOY/flower/start-supernode.sh" "$PREFIX/frameworks/flower/start-supernode.sh"
+install -m 755 "$DEPLOY/flower/supervise.py" "$PREFIX/frameworks/flower/supervise.py"
 
 # ------------------------------------------------- 4. Flower environment
 step "Entorno de Flower (Python $PYTHON_VERSION, versiones fijadas)"
