@@ -210,6 +210,7 @@ func getSystemHealthFunctions() map[string]FuncType {
 		"load_average": getLoadAverage,
 		"cpu_freq":     getCPUFrequency,
 		"pressure":     getPressure,
+		"workload":     getWorkload,
 	}
 }
 

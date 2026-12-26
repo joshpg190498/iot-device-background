@@ -17,9 +17,9 @@ What it does:
   - while the server is down it does nothing: Flower keeps its own retries;
   - if the child ends for any reason, it ends with the same code (systemd restarts).
 
-Settings (optional) in /opt/fedsbc/etc/fedsbc.env:
-  FL_STUCK_GRACE_S     seconds stuck before restarting (default 60)
-  FL_WATCH_INTERVAL_S  seconds between checks (default 10)
+Fixed values (platform constants, not deployment settings):
+  STUCK_GRACE_S = 60   seconds stuck before restarting (longer than a normal reconnect)
+  WATCH_INTERVAL_S = 10
 Standard library only.
 
 Usage: supervise.py <superlink host:port> -- <command> [args...]
@@ -36,6 +36,8 @@ import threading
 import time
 
 STUCK_MARKERS = ("_InactiveRpcError", "StatusCode.")
+STUCK_GRACE_S = 60.0
+WATCH_INTERVAL_S = 10.0
 
 
 def log(msg: str) -> None:
@@ -79,8 +81,8 @@ def main(argv: list[str]) -> int:
         return 2
     superlink = argv[0]
     cmd = argv[argv.index("--") + 1:]
-    grace = float(os.getenv("FL_STUCK_GRACE_S", "60"))
-    interval = float(os.getenv("FL_WATCH_INTERVAL_S", "10"))
+    grace = float(os.getenv("FL_STUCK_GRACE_S", STUCK_GRACE_S))      # env only for tests
+    interval = float(os.getenv("FL_WATCH_INTERVAL_S", WATCH_INTERVAL_S))
 
     child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, bufsize=1)

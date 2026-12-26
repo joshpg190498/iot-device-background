@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"time"
 
@@ -125,12 +124,7 @@ func ConnectClient(MQTTBroker string, MQTTClientID string, MQTTSubTopics []strin
 	}
 }
 
-func reconnectInterval() time.Duration {
-	if v, err := strconv.Atoi(os.Getenv("MQTT_RECONNECT_S")); err == nil && v > 0 {
-		return time.Duration(v) * time.Second
-	}
-	return 5 * time.Second
-}
+func reconnectInterval() time.Duration { return 5 * time.Second }
 
 func PublishData(topic string, data string) bool {
 	connectionLock.Lock()

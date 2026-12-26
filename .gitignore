@@ -1,3 +1,5 @@
 .env
 certs/
 certs.bak-*/
+__pycache__/
+.pytest_cache/

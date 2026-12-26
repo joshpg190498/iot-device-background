@@ -83,6 +83,12 @@ Se puede ejecutar las veces que haga falta: conserva los modelos desplegados, la
 local del agente y el entorno de Python (solo lo reconstruye si cambió
 `requirements.lock`).
 
+## Experimentos
+
+`experiments/` contiene lo que se usa solo en las pruebas de la tesis (por ejemplo la
+carga experimental `experiments/workload`). Se instala aparte, no usa el `.env` y nunca
+va en equipos de producción.
+
 ## Estructura instalada
 
 ```
