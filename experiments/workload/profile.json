@@ -1,7 +1,7 @@
 {
   "profile": "cycle",
   "cycle_min": 60,
-  "base_pct": 25,
+  "base_pct": 15,
   "peak_pct": 80,
   "seed": 2026,
   "first_peak_min": 8,
